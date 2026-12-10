@@ -139,7 +139,7 @@
   background: var(--ox-s2);
   box-shadow: var(--ox-hairline), var(--ox-e1);
   cursor: pointer;
-  transition: box-shadow var(--ox-t-2) var(--ox-ease-soft), background-color var(--ox-t-2) var(--ox-ease-soft);
+  transition: box-shadow var(--ox-t-2) var(--ox-ease-soft), background-color var(--ox-t-2) var(--ox-ease-soft), outline-color var(--ox-t-1) var(--ox-ease-soft);
 }
 .ap-stock:hover { background: var(--ox-s3); }
 .ap-stock.is-active { box-shadow: inset 0 0 0 1.5px var(--ox-accent), var(--ox-e1); }
