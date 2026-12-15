@@ -9,11 +9,14 @@ import { plural } from '../format.js';
 import { RANGOS, rango, enRango, porDia, resumenDia } from '../pk.js';
 import { S, activas, sustancia, guardarAjustes, setContexto } from '../tienda.js';
 import { selectHTML, bindSelect } from '../dialogos.js';
-import { filaDosis, tituloDia, resumenTexto, segmentedHTML, BTN_REGISTRAR } from './comunes.js';
+import { filaDosis, tituloDia, resumenTexto, segmentedHTML, seguirPorTandas, BTN_REGISTRAR } from './comunes.js';
 
 /* El filtro de sustancia vive en memoria, no en los ajustes: es de la sesión.
    El rango sí se guarda, porque es una preferencia. */
 let filtroSustancia = null;
+
+/** Días que se pintan de entrada y en cada tanda (ver seguirPorTandas). */
+const TANDA_DIAS = 21;
 
 export function vistaRegistro() {
   const r = rango(S.ajustes.rangoRegistro || '30d', S.dosis);
@@ -22,6 +25,14 @@ export function vistaRegistro() {
   const coincide = (d) => d.sustanciaId === filtroSustancia || d.componentes?.some((c) => c.sustanciaId === filtroSustancia);
   const lista = S.dosis.filter((d) => enRango(d, r) && (!filtroSustancia || coincide(d)));
   const dias = porDia(lista);
+  const bloqueDia = (g) => `
+        <div class="ap-dia">
+          <div class="ap-dia__head">
+            <span class="ap-dia__fecha">${esc(tituloDia(g.dia))}</span>
+            <span class="ap-dia__total">${esc(resumenTexto(resumenDia(g.dosis)))}</span>
+          </div>
+          <div class="ox-list">${g.dosis.map((d) => filaDosis(d, { conSustancia: !filtroSustancia || d.sustanciaId !== filtroSustancia })).join('')}</div>
+        </div>`;
 
   setContexto('');
   paint(head({
@@ -39,14 +50,7 @@ export function vistaRegistro() {
       </div>
 
       ${dias.length
-    ? dias.map((g) => `
-        <div class="ap-dia">
-          <div class="ap-dia__head">
-            <span class="ap-dia__fecha">${esc(tituloDia(g.dia))}</span>
-            <span class="ap-dia__total">${esc(resumenTexto(resumenDia(g.dosis)))}</span>
-          </div>
-          <div class="ox-list">${g.dosis.map((d) => filaDosis(d, { conSustancia: !filtroSustancia || d.sustanciaId !== filtroSustancia })).join('')}</div>
-        </div>`).join('')
+    ? `<div id="reg-dias">${dias.slice(0, TANDA_DIAS).map(bloqueDia).join('')}</div>`
     : `<div class="ox-empty" style="padding:48px 16px">${Icons.svg('inbox')}
         <div class="ox-empty__title">${S.dosis.length ? 'Nada en este rango' : 'Sin tomas todavía'}</div>
         <div class="ox-empty__text">${S.dosis.length
@@ -56,6 +60,8 @@ export function vistaRegistro() {
       </div>`}
       <div style="height:24px"></div>
     </div>`);
+
+  Router.onLeave(seguirPorTandas(document.getElementById('reg-dias'), dias, bloqueDia, { desde: TANDA_DIAS, tanda: TANDA_DIAS }));
 
   bindSwitcher(document.getElementById('f-rango'), async (value) => {
     await guardarAjustes({ rangoRegistro: value });

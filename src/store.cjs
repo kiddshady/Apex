@@ -45,6 +45,11 @@ function raizPorDefecto() {
 }
 const ROOT = process.env.APEX_DATA || raizPorDefecto();
 const SETTINGS_FILE = path.join(ROOT, 'settings.json');
+/** El número más alto ya usado por colección y prefijo, aunque su ítem ya no
+    esté (se fue a un archivo): `{ dosis: { d: 812 } }`. Ver nextId. */
+const CONTADORES_FILE = path.join(ROOT, 'contadores.json');
+/** Cuántos archivos de una colección se leen a la vez (ver list). */
+const LECTURAS_A_LA_VEZ = 32;
 
 /* ── Ajustes de tu app ───────────────────────────────────────────────────────
    Editá esto: es el único lugar donde se declara qué guarda tu app. Lo que
@@ -222,15 +227,24 @@ function collection(name) {
   return {
     dir,
 
+    /* Se lee en paralelo, de a LECTURAS_A_LA_VEZ. Leídos en fila, cada archivo
+       pagaba solo su apertura (en Windows, con el antivirus mirando cada uno
+       la primera vez): 800 tomas eran 5 s de arranque, y crecía en línea
+       recta. En paralelo esas esperas se pisan. El orden de salida es el del
+       directorio, igual que antes. */
     async list() {
       await fsp.mkdir(dir, { recursive: true });
       const files = (await fsp.readdir(dir)).filter((f) => f.endsWith('.json'));
-      const out = [];
-      for (const f of files) {
-        const item = await readJSON(path.join(dir, f), null);
-        if (item?.id) out.push(item);
-      }
-      return out;
+      const items = new Array(files.length);
+      let k = 0;
+      const obrero = async () => {
+        while (k < files.length) {
+          const i = k++;
+          items[i] = await readJSON(path.join(dir, files[i]), null);
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(LECTURAS_A_LA_VEZ, files.length) }, obrero));
+      return items.filter((item) => item?.id);
     },
 
     get: (id) => readJSON(fileOf(id), null),
@@ -243,21 +257,35 @@ function collection(name) {
 
     remove: (id) => fsp.unlink(fileOf(id)).catch(() => {}),
 
-    /** Id incremental legible (n-0001), derivado de lo que ya hay en disco. */
+    /** Id incremental legible (n-0001), derivado de lo que ya hay en disco.
+        Sale de los NOMBRES de archivo (el archivo de un ítem es su id), sin
+        abrir ninguno: antes leía la colección entera en cada alta, y registrar
+        una toma tardaba más cuantas más había. El piso de `contadores.json`
+        es lo que ya se usó y no está acá (lo archivado): un id no se repite. */
     async nextId(prefix = 'n') {
-      const items = await this.list();
-      const max = items.reduce((m, it) => {
-        const n = Number(String(it.id).replace(new RegExp(`^${prefix}-`), ''));
-        return Number.isFinite(n) ? Math.max(m, n) : m;
-      }, 0);
+      await fsp.mkdir(dir, { recursive: true });
+      const patron = new RegExp(`^${prefix.replace(/[^a-z0-9_]/gi, '')}-(\\d+)\\.json$`, 'i');
+      let max = Number((await readJSON(CONTADORES_FILE, {}))?.[name]?.[prefix]) || 0;
+      for (const f of await fsp.readdir(dir)) {
+        const m = patron.exec(f);
+        if (m) max = Math.max(max, Number(m[1]));
+      }
       return `${prefix}-${String(max + 1).padStart(4, '0')}`;
     },
   };
 }
 
+/** Sube el piso de ids de una colección: lo que se archiva no se reusa. */
+async function subirContador(coleccion, prefix, n) {
+  const c = (await readJSON(CONTADORES_FILE, {})) || {};
+  const actual = Number(c[coleccion]?.[prefix]) || 0;
+  if (!(Number(n) > actual)) return;
+  await writeJSON(CONTADORES_FILE, { ...c, [coleccion]: { ...(c[coleccion] || {}), [prefix]: Number(n) } });
+}
+
 module.exports = {
   ROOT, SETTINGS_FILE, SCHEMA, DEFAULT_SETTINGS,
-  ensureDirs, readJSON, writeJSON, assertId,
+  ensureDirs, readJSON, writeJSON, assertId, subirContador,
   loadSettings, saveSettings,
   doc, collection,
 };

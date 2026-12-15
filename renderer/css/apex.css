@@ -603,3 +603,7 @@
 .ap-update.is-lista .ox-statusbar__value { color: var(--ox-accent); }
 .ap-update.is-lista:hover,
 .ap-update.is-lista:hover .ox-statusbar__value { color: var(--ox-text); }
+
+/* La marca al pie de una lista por tandas: cuando asoma, entra la tanda
+   siguiente (seguirPorTandas, en vistas/comunes.js). No ocupa lugar. */
+.ap-centinela { height: 1px; margin-top: -1px; pointer-events: none; }

@@ -15,7 +15,7 @@ import {
 import { viaLabel } from '../vocab.js';
 import { grafCurvas } from '../graficos.js';
 import { dialogoSustancia, archivarSustancia } from '../dialogos.js';
-import { kpi } from './comunes.js';
+import { kpi, seguirPorTandas } from './comunes.js';
 
 const BTN_NUEVA = `<button class="ox-btn ox-btn--secondary ox-flashable" data-action="nueva-combinacion">${Icons.svg('combinacion')} Nueva combinación</button>
   <button class="ox-btn ox-btn--primary ox-flashable" data-action="nueva-sustancia">${Icons.svg('plus')} Nueva sustancia</button>`;
@@ -259,6 +259,7 @@ export function vistaSustancia(id) {
     </div>`);
 
   countTo(document.getElementById('k-tomas'), t.tomas);
+  Router.onLeave(seguirPorTandas(document.getElementById('episodios'), ds, filaEpisodio, { desde: TANDA_EPISODIOS, tanda: TANDA_EPISODIOS }));
   Router.onLeave(grafCurvas(document.getElementById('curvas'), {
     curvas: cs,
     mediana: med,
@@ -292,34 +293,38 @@ function itemPerfil(icono, rotulo, st, { formato = fmtMin, nota = '' } = {}) {
   </div>`;
 }
 
+/** Filas de la tabla de episodios que se pintan de entrada y en cada tanda. */
+const TANDA_EPISODIOS = 80;
+
+function filaEpisodio(d) {
+  const hs = ordenarHitos(d.hitos || []);
+  const primero = (fase) => hs.find((h) => h.fase === fase);
+  const on = primero('onset'); const pico = primero('pico'); const fin = primero('fin');
+  const dur = fin ? (fin.at - (on?.at ?? d.at)) / MIN : null;
+  const maxI = hs.reduce((m, h) => (h.intensidad != null && h.intensidad !== '' ? Math.max(m, Number(h.intensidad)) : m), -Infinity);
+  return `<tr class="ox-tr" data-open="${esc(d.id)}" role="button" tabindex="0">
+    <td>${esc(fmtDiaSemana(d.at))}</td>
+    <td class="ox-td--num ox-mono">${esc(fmtHM(d.at))}</td>
+    <td class="ox-td--num">${esc(cantidadDosis(d))}</td>
+    <td>${esc(d.via ? viaLabel(d.via) : '—')}</td>
+    <td class="ox-td--num">${hs.length || '—'}</td>
+    <td class="ox-td--num">${esc(on ? fmtOffset(on.at - d.at) : '—')}</td>
+    <td class="ox-td--num">${esc(pico ? fmtOffset(pico.at - d.at) : '—')}</td>
+    <td class="ox-td--num">${esc(dur != null ? fmtMin(dur) : '—')}</td>
+    <td class="ox-td--num">${Number.isFinite(maxI) ? esc(fmtQty(maxI)) : '—'}</td>
+    <td class="ox-td--tight"><div class="ox-rowactions">
+      <button class="ox-iconbtn ox-iconbtn--sm" data-menu="dosis" data-menu-arg="${esc(d.id)}" data-tip="Más">${Icons.svg('more')}</button></div></td>
+  </tr>`;
+}
+
 function tablaEpisodios(ds) {
-  const fila = (d) => {
-    const hs = ordenarHitos(d.hitos || []);
-    const primero = (fase) => hs.find((h) => h.fase === fase);
-    const on = primero('onset'); const pico = primero('pico'); const fin = primero('fin');
-    const dur = fin ? (fin.at - (on?.at ?? d.at)) / MIN : null;
-    const maxI = hs.reduce((m, h) => (h.intensidad != null && h.intensidad !== '' ? Math.max(m, Number(h.intensidad)) : m), -Infinity);
-    return `<tr class="ox-tr" data-open="${esc(d.id)}" role="button" tabindex="0">
-      <td>${esc(fmtDiaSemana(d.at))}</td>
-      <td class="ox-td--num ox-mono">${esc(fmtHM(d.at))}</td>
-      <td class="ox-td--num">${esc(cantidadDosis(d))}</td>
-      <td>${esc(d.via ? viaLabel(d.via) : '—')}</td>
-      <td class="ox-td--num">${hs.length || '—'}</td>
-      <td class="ox-td--num">${esc(on ? fmtOffset(on.at - d.at) : '—')}</td>
-      <td class="ox-td--num">${esc(pico ? fmtOffset(pico.at - d.at) : '—')}</td>
-      <td class="ox-td--num">${esc(dur != null ? fmtMin(dur) : '—')}</td>
-      <td class="ox-td--num">${Number.isFinite(maxI) ? esc(fmtQty(maxI)) : '—'}</td>
-      <td class="ox-td--tight"><div class="ox-rowactions">
-        <button class="ox-iconbtn ox-iconbtn--sm" data-menu="dosis" data-menu-arg="${esc(d.id)}" data-tip="Más">${Icons.svg('more')}</button></div></td>
-    </tr>`;
-  };
   return `<table class="ox-table">
     <thead><tr>
       <th>Fecha</th><th class="ox-td--num">Hora</th><th class="ox-td--num">Cantidad</th><th>Vía</th>
       <th class="ox-td--num">Hitos</th><th class="ox-td--num">Onset</th><th class="ox-td--num">Pico</th>
       <th class="ox-td--num">Duración</th><th class="ox-td--num">Int. máx.</th><th></th>
     </tr></thead>
-    <tbody>${ds.map(fila).join('')}</tbody>
+    <tbody id="episodios">${ds.slice(0, TANDA_EPISODIOS).map(filaEpisodio).join('')}</tbody>
   </table>`;
 }
 

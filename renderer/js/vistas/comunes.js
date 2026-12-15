@@ -72,6 +72,41 @@ export function segmentedHTML(id, opciones, activo, extra = '') {
   </div>`;
 }
 
+/* ── Listas largas, por tandas ───────────────────────────────────────────────
+   Una vista que pinta una fila por toma crece con el historial: con 3000
+   tomas, el Registro en «Todo» tardaba más de un segundo, y casi todo era el
+   navegador armando y midiendo filas que nadie estaba mirando (y después,
+   calcándolas para el fundido de salida). La vista pinta la primera tanda en
+   su HTML, y esto suma la siguiente cuando el scroll se acerca al final:
+   cada fila entra con su fundido, nada aparece de golpe. */
+
+/**
+ * Sigue pintando `items` desde `desde`, de a `tanda`, dentro de `caja` (un
+ * contenedor de filas, o el <tbody> de una tabla). Devuelve la limpieza para
+ * Router.onLeave.
+ */
+export function seguirPorTandas(caja, items, render, { desde, tanda }) {
+  if (!caja || desde >= items.length) return () => {};
+  let i = desde;
+  const centinela = document.createElement('div');
+  centinela.className = 'ap-centinela';
+  centinela.setAttribute('aria-hidden', 'true');
+  (caja.closest('table') || caja).after(centinela);
+
+  const io = new IntersectionObserver((entradas) => {
+    if (!entradas.some((e) => e.isIntersecting)) return;
+    const t = document.createElement('template');
+    t.innerHTML = items.slice(i, i + tanda).map(render).join('');
+    i += tanda;
+    for (const n of t.content.children) n.classList.add('ox-swap-in');
+    caja.append(t.content);
+    Icons.mount(caja);
+    if (i >= items.length) { io.disconnect(); centinela.remove(); }
+  }, { root: caja.closest('.ox-scroll'), rootMargin: '0px 0px 800px 0px' });
+  io.observe(centinela);
+  return () => io.disconnect();
+}
+
 /** El botón primario de registrar, el mismo en todas las vistas. */
 export const BTN_REGISTRAR = `<button class="ox-btn ox-btn--primary ox-flashable" data-action="registrar">
   ${Icons.svg('plus')} Registrar dosis</button>`;

@@ -11,6 +11,7 @@
     "dev": "electron . --dev",
     "test": "node test/tokens.test.mjs && node test/store.test.mjs && node test/format.test.mjs && node test/pk.test.mjs && node test/dia.test.mjs",
     "humo": "electron test/humo.test.cjs",
+    "rendimiento": "electron test/rendimiento.cjs",
     "icon": "electron build/make-icon.cjs",
     "build": "electron-builder --win --publish never",
     "test:paquete": "electron test/empaquetado.test.cjs",
