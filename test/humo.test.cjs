@@ -34,7 +34,8 @@ const limpiar = () => { try { fs.rmSync(DATA, { recursive: true, force: true });
 const bail = (w, e) => { console.log(`ABORTADO ${w}`, e?.stack || e || ''); limpiar(); app.exit(3); };
 process.on('unhandledRejection', (e) => bail('rechazo', e));
 process.on('uncaughtException', (e) => bail('excepción', e));
-setTimeout(() => bail('timeout de 150s'), 150000);
+// Una corrida limpia tarda ~150 s (dic 2026): el tope deja margen.
+setTimeout(() => bail('timeout de 200s'), 200000);
 
 app.whenReady().then(async () => {
   const ipc = require(path.join(ROOT, 'src', 'ipc.cjs'));
@@ -284,6 +285,28 @@ app.whenReady().then(async () => {
   win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'K', modifiers: ['control'] });
   await sleep(200);
   ok('Ctrl+K no abre una paleta', !(await js(`document.querySelector('.ox-palette')`)));
+
+  /* El anillo después de un clic: Chromium prende :focus-visible con un Shift
+     solo (el del atajo de ShareX). Con eventos REALES: los sintéticos no
+     mueven la heurística y el chequeo pasaría sin medir nada. */
+  console.log('\n10-bis. Anillo de foco: un Shift suelto no es navegar');
+  const nav = await rect('.ox-navitem[data-view="registro"]');
+  win.webContents.sendInputEvent({ type: 'mouseDown', x: nav.cx, y: nav.cy, button: 'left', clickCount: 1 });
+  win.webContents.sendInputEvent({ type: 'mouseUp', x: nav.cx, y: nav.cy, button: 'left', clickCount: 1 });
+  await sleep(500);
+  const anillo = () => js(`(() => { const el = document.activeElement;
+    return { clase: el.className, fv: el.matches(':focus-visible'), color: getComputedStyle(el).outlineColor }; })()`);
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Shift', modifiers: ['shift'] });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Shift' });
+  await sleep(400);
+  const trasShift = await anillo();
+  ok('Chromium sí lo toma como teclado (el caso existe)', trasShift.fv, JSON.stringify(trasShift));
+  ok('pero el ítem del rail no muestra el anillo', /navitem/.test(trasShift.clase) && trasShift.color === 'rgba(0, 0, 0, 0)', JSON.stringify(trasShift));
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
+  await sleep(400);
+  const trasTab = await anillo();
+  ok('con Tab el anillo vuelve', trasTab.fv && trasTab.color !== 'rgba(0, 0, 0, 0)', JSON.stringify(trasTab));
 
   console.log('\n11. Eliminar pasa por confirmación');
   await js(`window.__apex.Router.go('dosis', ${JSON.stringify(dosis.id)}); true`);

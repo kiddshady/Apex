@@ -245,6 +245,28 @@ function vigilarDia() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) Dia.revisar(); });
 }
 
+/* ══ Mouse o teclado ═════════════════════════════════════════════════════════
+   El botón que se clickea se queda con el foco, y Chromium prende su
+   :focus-visible con CUALQUIER tecla que llegue después, también un Shift
+   solo (medido con eventos reales). El Shift del atajo de ShareX para cortar
+   una grabación le prendía el anillo al ítem del rail (dic 2026). Las
+   modificadoras sueltas no son navegar: con el último gesto de mouse, base.css
+   apaga los anillos. Esto solo quita: dónde va el anillo lo sigue decidiendo
+   Chromium, y el primer Tab (en captura, antes de que el foco se mueva) lo
+   devuelve. */
+const MODIFICADORAS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'Fn']);
+function vigilarModalidad() {
+  const raiz = document.documentElement;
+  // Solo eventos reales: los que despacha un script no son un gesto de nadie
+  // (y Chromium tampoco los cuenta para su heurística).
+  document.addEventListener('pointerdown', (e) => {
+    if (e.isTrusted) raiz.dataset.modalidad = 'puntero';
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.isTrusted && !MODIFICADORAS.has(e.key)) raiz.dataset.modalidad = 'teclado';
+  }, true);
+}
+
 /* ══ Arranque ════════════════════════════════════════════════════════════════ */
 
 async function boot() {
@@ -252,6 +274,7 @@ async function boot() {
   Tooltip.init();
   initClickFlash();
   initScrollFades();
+  vigilarModalidad();
   setStateLabels({ running: 'En curso', done: 'Cerrado', idle: 'Sin cerrar' });
   cablearShell();
   sincronizarColor();
