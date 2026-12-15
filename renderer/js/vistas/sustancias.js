@@ -285,11 +285,15 @@ export function vistaSustancia(id) {
 
 function itemPerfil(icono, rotulo, st, { formato = fmtMin, nota = '' } = {}) {
   const vacio = !st || !st.n;
-  const rango = !vacio && st.n > 1 && st.min !== st.max ? `${formato(st.min)} – ${formato(st.max)}` : '';
+  /* Cada trozo («40 min –», «1 h 16 min», «n = 35») no se parte: en una
+     celda angosta el renglón corta ENTRE trozos. Antes cortaba en cualquier
+     espacio y dejaba «n» en un renglón y «= 35» en el otro. */
+  const trozo = (t) => `<span class="ap-perfil__trozo">${esc(t)}</span>`;
+  const rango = !vacio && st.n > 1 && st.min !== st.max ? `${trozo(`${formato(st.min)} –`)} ${trozo(formato(st.max))}` : '';
   return `<div class="ap-perfil__item">
     <span class="ap-perfil__k">${Icons.svg(icono)} ${esc(rotulo)}</span>
     <span class="ap-perfil__v${vacio ? ' is-vacio' : ''}">${vacio ? 'sin datos' : esc(formato(st.mediana))}</span>
-    <span class="ap-perfil__r">${vacio ? esc(nota || ' ') : esc([rango, `n = ${st.n}`].filter(Boolean).join(' · '))}</span>
+    <span class="ap-perfil__r">${vacio ? esc(nota || ' ') : [rango, trozo(`n = ${st.n}`)].filter(Boolean).join(' · ')}</span>
   </div>`;
 }
 

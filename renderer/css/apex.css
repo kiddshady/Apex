@@ -569,6 +569,7 @@
 .ap-perfil__v { font-size: var(--ox-fs-15); font-weight: var(--ox-w-semi); letter-spacing: var(--ox-track-tight); color: var(--ox-text); }
 .ap-perfil__v.is-vacio { color: var(--ox-text-4); font-weight: var(--ox-w-regular); }
 .ap-perfil__r { font-size: var(--ox-fs-11); color: var(--ox-text-3); font-variant-numeric: tabular-nums; }
+.ap-perfil__trozo { white-space: nowrap; }
 
 /* ── Ficha de sustancia en la lista ──────────────────────────────────────── */
 .ap-sust__stats { display: flex; gap: var(--ox-4); font-size: var(--ox-fs-11); color: var(--ox-text-3); font-variant-numeric: tabular-nums; }
