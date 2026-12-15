@@ -248,13 +248,16 @@ function vigilarDia() {
 /* ══ Mouse o teclado ═════════════════════════════════════════════════════════
    El botón que se clickea se queda con el foco, y Chromium prende su
    :focus-visible con CUALQUIER tecla que llegue después, también un Shift
-   solo (medido con eventos reales). El Shift del atajo de ShareX para cortar
-   una grabación le prendía el anillo al ítem del rail (dic 2026). Las
-   modificadoras sueltas no son navegar: con el último gesto de mouse, base.css
-   apaga los anillos. Esto solo quita: dónde va el anillo lo sigue decidiendo
-   Chromium, y el primer Tab (en captura, antes de que el foco se mueva) lo
-   devuelve. */
-const MODIFICADORAS = new Set(['Shift', 'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'Fn']);
+   solo (medido con eventos reales). El atajo de ShareX (Shift + Impr Pant)
+   le prendía el anillo al ítem del rail (dic 2026), y no solo en el momento:
+   la ventana quedaba marcada y, al volver a ella con un clic, el ítem que
+   tenía el foco lo mostraba un cuadro antes de que llegara el pointerdown.
+   Por eso cuentan solo las teclas que MUEVEN el foco: una lista de las que
+   no cuentan (la 0.14.1 tenía solo las modificadoras) siempre se olvida de
+   alguna (Impr Pant). Con el último gesto de mouse, base.css apaga los
+   anillos. Esto solo quita: dónde va el anillo lo sigue decidiendo Chromium,
+   y el primer Tab (en captura, antes de que el foco se mueva) lo devuelve. */
+const NAVEGAR = new Set(['Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 function vigilarModalidad() {
   const raiz = document.documentElement;
   // Solo eventos reales: los que despacha un script no son un gesto de nadie
@@ -263,7 +266,7 @@ function vigilarModalidad() {
     if (e.isTrusted) raiz.dataset.modalidad = 'puntero';
   }, true);
   document.addEventListener('keydown', (e) => {
-    if (e.isTrusted && !MODIFICADORAS.has(e.key)) raiz.dataset.modalidad = 'teclado';
+    if (e.isTrusted && NAVEGAR.has(e.key)) raiz.dataset.modalidad = 'teclado';
   }, true);
 }
 

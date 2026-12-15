@@ -290,6 +290,9 @@ app.whenReady().then(async () => {
      solo (el del atajo de ShareX). Con eventos REALES: los sintéticos no
      mueven la heurística y el chequeo pasaría sin medir nada. */
   console.log('\n10-bis. Anillo de foco: un Shift suelto no es navegar');
+  // :focus solo aplica con la ventana activa: sin esto el control de abajo
+  // falla (y los demás pasarían sin medir nada).
+  win.focus(); await sleep(300);
   const nav = await rect('.ox-navitem[data-view="registro"]');
   win.webContents.sendInputEvent({ type: 'mouseDown', x: nav.cx, y: nav.cy, button: 'left', clickCount: 1 });
   win.webContents.sendInputEvent({ type: 'mouseUp', x: nav.cx, y: nav.cy, button: 'left', clickCount: 1 });
@@ -302,6 +305,20 @@ app.whenReady().then(async () => {
   const trasShift = await anillo();
   ok('Chromium sí lo toma como teclado (el caso existe)', trasShift.fv, JSON.stringify(trasShift));
   ok('pero el ítem del rail no muestra el anillo', /navitem/.test(trasShift.clase) && trasShift.color === 'rgba(0, 0, 0, 0)', JSON.stringify(trasShift));
+  /* El atajo entero de ShareX es Shift + Impr Pant, y la 0.14.1 (que solo
+     ignoraba las modificadoras) se dejaba marcar por la Impr Pant: el anillo
+     salía al VOLVER a la ventana. Ninguna tecla que no mueva el foco cuenta. */
+  for (const k of ['PrintScreen', 'A', 'F5']) {
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: k });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: k });
+  }
+  await sleep(400);
+  const trasOtras = await anillo();
+  ok('ni Impr Pant, una letra o F5', /navitem/.test(trasOtras.clase) && trasOtras.color === 'rgba(0, 0, 0, 0)', JSON.stringify(trasOtras));
+  ok('y la app sigue en modo mouse', (await js(`document.documentElement.dataset.modalidad`)) === 'puntero');
+  win.blur(); await sleep(300); win.focus(); await sleep(400);
+  const trasVolver = await anillo();
+  ok('al volver a la ventana, el ítem enfocado tampoco lo muestra', /navitem/.test(trasVolver.clase) && trasVolver.fv && trasVolver.color === 'rgba(0, 0, 0, 0)', JSON.stringify(trasVolver));
   win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Tab' });
   win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Tab' });
   await sleep(400);
