@@ -67,6 +67,17 @@ contextBridge.exposeInMainWorld('apex', {
   },
   abrirCarpeta: () => call('datos:abrir-carpeta'),
 
+  /** Lo viejo, fuera de la app y en un archivo aparte (ver src/archivo.cjs). */
+  archivo: {
+    pendiente: () => call('archivo:pendiente'),
+    crear: (pedido) => call('archivo:crear', pedido),
+    listar: () => call('archivo:listar'),
+    leer: (nombre) => call('archivo:leer', nombre),
+    abrir: () => call('archivo:abrir'),
+    copia: (nombre) => call('archivo:copia', nombre),
+    mostrar: (nombre) => call('archivo:mostrar', nombre),
+  },
+
   /** Actualizaciones: el principal manda estados, el renderer los muestra. */
   actualizacion: {
     estado: () => call('actualizacion:estado'),

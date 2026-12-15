@@ -33,6 +33,7 @@ import { vistaGraficos } from './vistas/graficos.js';
 import { vistaStock } from './vistas/stock.js';
 import { vistaReservas } from './vistas/reservas.js';
 import { vistaAjustes } from './vistas/ajustes.js';
+import { vistaArchivo } from './vistas/archivo.js';
 import { viewEl, head } from './ui.js';
 
 /* ══ Vistas ══════════════════════════════════════════════════════════════════ */
@@ -73,6 +74,7 @@ Router.define({
   stock: { view: vistaStock },
   reservas: { view: vistaReservas },
   graficos: { view: vistaGraficos },
+  archivo: { view: vistaArchivo },
   piezas: { view: vistaPiezas },
   ajustes: { view: vistaAjustes },
 }, document.getElementById('view'));

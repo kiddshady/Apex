@@ -16,6 +16,7 @@ import { relTime, fmtDosis, fmtQty } from './format.js';
 import { esc, path as rutaHTML } from './ui.js';
 import { alternar, frase, numero, swap } from './motion.js';
 import { estadoDosis, esCombinacion, normalizarEsquema, stocks, estadoReserva } from './pk.js';
+import { planArchivo, armarArchivo, nombreArchivo, compararStocks } from './archivo.js';
 
 export const api = window.onyx;
 export const apex = window.apex;
@@ -41,6 +42,9 @@ const porFechaDesc = (a, b) => (b.at || 0) - (a.at || 0);
 const porNombre = (a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es');
 
 export async function cargarTodo() {
+  // Un archivo que quedó a medio hacer (la app se cortó archivando) se
+  // termina antes de leer nada: si no, se verían las tomas Y su saldo.
+  await apex.archivo.pendiente();
   const [info, ajustes, sustancias, dosis, ingresos, reservas, recuentos] = await Promise.all([
     api.info(), api.settings.get(), colSustancias.list(), colDosis.list(), colIngresos.list(), colReservas.list(), colRecuentos.list(),
   ]);
@@ -226,6 +230,27 @@ export async function guardarAjustes(patch) {
   S.ajustes = await api.settings.save(patch);
   tocar();
   return S.ajustes;
+}
+
+/* ── Archivar ────────────────────────────────────────────────────────────────
+   Todo lo anterior a `corte` sale de la app y va a un archivo aparte, con un
+   ingreso de saldo por stock para que lo de hoy no cambie (ver archivo.js y
+   src/archivo.cjs). Se comprueba dos veces: el plan antes de tocar el disco,
+   y el stock leído de nuevo del disco después. */
+
+export async function archivar(corte) {
+  const base = Number((await colIngresos.nextId('i')).replace(/^i-/, ''));
+  const plan = planArchivo(S, corte, { nuevoIdIngreso: (k) => `i-${String(base + k).padStart(4, '0')}` });
+  if (!plan.ok) throw new Error(plan.motivo || 'No se pudo armar el archivo.');
+
+  const antes = stocksActuales();
+  const archivo = armarArchivo(plan, { id: `a-${Date.now().toString(36)}`, version: S.info?.version || '' });
+  const hecho = await apex.archivo.crear({ archivo, saldos: plan.saldos, nombre: nombreArchivo(archivo.desde, archivo.hasta) });
+
+  await cargarTodo();
+  tocar();
+  const comprobacion = compararStocks(antes, stocksActuales());
+  return { ...hecho, tomas: plan.dosis.length, ingresos: plan.ingresos.length, recuentos: plan.recuentos.length, saldos: plan.saldos.length, stockIgual: comprobacion.ok };
 }
 
 /* ── Chrome: lo que vive fuera de la vista ───────────────────────────────────

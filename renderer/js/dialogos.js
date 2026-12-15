@@ -17,7 +17,8 @@ import { Toast, Menu, Modal } from './overlays.js';
 import Router from './router.js';
 import { bindStepper, bindSwitcher, deslizarAlto, frase, swap, toggleReveal } from './motion.js';
 import { esc, attempt } from './ui.js';
-import { fmtDosis, fmtHM, fmtOffset, fmtQty, fmtDiaSemana, plural } from './format.js';
+import { fmtDosis, fmtHM, fmtOffset, fmtQty, fmtDiaSemana, fmtMesAnio, plural } from './format.js';
+import { cortesPosibles, planArchivo, DIAS_QUE_QUEDAN } from './archivo.js';
 import { campoMomento, cablearMomento } from './campo-fecha.js';
 import {
   FASES, faseInfo, ordenarHitos, MODOS_ESQUEMA, MAX_COMPONENTES,
@@ -58,6 +59,7 @@ export function bindSelect(btn, opciones, { valor = null, onChange, align = 'sta
     Menu.show(btn, opciones.map((o) => (o.sep ? { sep: true } : {
       label: o.label,
       icon: o.icon,
+      key: o.key || '',
       selected: o.value === actual,
       onSelect: () => {
         if (o.value === actual && !o.siempre) return;
@@ -1804,4 +1806,78 @@ export function menuEsquema(id, { despues } = {}) {
     { sep: true },
     { label: 'Quitar del esquema', icon: 'close', onSelect: luego(() => quitarDelEsquema(id)) },
   ];
+}
+
+/* ══ Archivar ════════════════════════════════════════════════════════════════
+   Se elige hasta qué mes, y el aviso dice exactamente qué se va y qué cambia
+   en la app. El plan se calcula acá mismo con planArchivo (con ids de
+   prueba): si el stock no diera lo mismo, el botón no se habilita. Devuelve
+   el corte elegido; el trabajo lo hace archivar() en tienda.js. */
+
+export async function dialogoArchivar() {
+  const cortes = cortesPosibles(S.dosis);
+  if (!cortes.length) {
+    Toast.show({
+      title: 'Nada para archivar todavía',
+      text: `Se archivan meses enteros, y en la app quedan siempre los últimos ${DIAS_QUE_QUEDAN} días.`,
+      icon: 'archivar',
+    });
+    return null;
+  }
+
+  const body = document.createElement('div');
+  body.className = 'ox-col';
+  body.style.gap = '16px';
+  body.innerHTML = `
+    <div class="ox-field">
+      <label class="ox-field__label">Archivar todo hasta el final de</label>
+      ${selectHTML({ id: 'f-corte', placeholder: 'Elegir mes' })}
+    </div>
+    <div class="ap-aviso ap-aviso--total" id="f-total"></div>`;
+
+  const p = Modal.show({
+    title: 'Archivar meses viejos',
+    sub: 'Lo archivado sale de la app y queda en un archivo aparte, que se abre en Archivo con su registro, sus perfiles y sus gráficos. Antes de borrar nada, el archivo se escribe y se vuelve a leer para comprobarlo.',
+    body,
+    width: 560,
+    actions: [
+      { label: 'Cancelar', value: null },
+      { label: 'Archivar', value: true, variant: 'primary' },
+    ],
+  });
+  const primario = primarioDe();
+  const total = body.querySelector('#f-total');
+
+  const sel = bindSelect(body.querySelector('#f-corte'), cortes.map((c) => ({
+    value: c.corte,
+    label: fmtMesAnio(c.ultimoMes),
+    key: plural(c.tomas, 'toma'),
+    icon: 'archivar',
+  })), { valor: cortes[0].corte, onChange: () => validar() });
+
+  const validar = () => {
+    const plan = planArchivo(S, sel.valor);
+    let msg;
+    if (!plan.ok) {
+      msg = esc(plan.motivo);
+    } else {
+      const otros = [
+        plan.ingresos.length ? plural(plan.ingresos.length, 'ingreso') : null,
+        plan.recuentos.length ? plural(plan.recuentos.length, 'recuento') : null,
+      ].filter(Boolean);
+      const desde = Math.min(...plan.dosis.map((d) => d.at));
+      msg = `Se van <b>${esc(plural(plan.dosis.length, 'toma'))}</b>, de ${esc(fmtMesAnio(desde))} a ${esc(fmtMesAnio(sel.valor - 1))}`
+        + `${otros.length ? `, con ${esc(otros.join(' y '))}` : ''}.`
+        + (plan.saldos.length
+          ? ` ${plan.saldos.length === 1 ? 'Un stock arranca' : `${plan.saldos.length} stocks arrancan`} con un saldo de lo que quedaba ese día: lo que hay hoy no cambia.`
+          : ' El stock no cambia.')
+        + ` Los perfiles y los gráficos de la app pasan a contar desde ${esc(fmtMesAnio(sel.valor))}.`;
+    }
+    ponerTotal(total, Icons.svg('archivar'), msg);
+    if (primario) primario.disabled = !plan.ok;
+  };
+  validar();
+
+  const ok = await p;
+  return ok ? sel.valor : null;
 }

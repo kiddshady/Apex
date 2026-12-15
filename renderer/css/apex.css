@@ -608,3 +608,15 @@
 /* La marca al pie de una lista por tandas: cuando asoma, entra la tanda
    siguiente (seguirPorTandas, en vistas/comunes.js). No ocupa lugar. */
 .ap-centinela { height: 1px; margin-top: -1px; pointer-events: none; }
+
+/* ── Archivo ─────────────────────────────────────────────────────────────────
+   La fila de un archivo guardado lleva su ícono en el lugar de la marca de
+   estado; la toma de un archivo es de solo lectura: no se abre, así que no
+   promete un click con el hover. */
+.ap-arch__icono { display: inline-grid; place-items: center; width: 18px; color: var(--ox-text-3); }
+.ap-toma--lectura { cursor: default; }
+.ap-toma--lectura:hover { background: transparent; }
+/* En el Archivo el perfil tiene el ancho entero (no hay inspector al lado):
+   con la grilla de 128 px entraban las ocho cifras en una fila y cada rango
+   («1 h 30 min – 2 h 40 min · n = 106») se partía en tres renglones. */
+.ap-perfil--ancho { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }

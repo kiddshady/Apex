@@ -88,12 +88,14 @@ export function vistaAjustes() {
               <button class="ox-btn ox-btn--secondary ox-flashable" id="btn-carpeta">${Icons.svg('folder')} Abrir carpeta</button>
               <button class="ox-btn ox-btn--secondary ox-flashable" id="btn-csv">${Icons.svg('download')} Exportar CSV</button>
               <button class="ox-btn ox-btn--secondary ox-flashable" id="btn-json">${Icons.svg('download')} Exportar JSON</button>
+              <button class="ox-btn ox-btn--ghost ox-flashable" data-goto="archivo">${Icons.svg('archivar')} Archivar meses viejos</button>
             </div>
             <p class="ox-meta" style="margin-top:14px;line-height:1.65">
               Los archivos son JSON legibles: una carpeta por colección y un archivo por toma o por
               sustancia. Se pueden abrir con un editor, versionar en git y arreglar a mano. El CSV
               exporta todo plano —una fila por toma y una por hito, con la columna <span class="ox-mono">tipo</span>—
-              separado por punto y coma, que es lo que una planilla en español espera.
+              separado por punto y coma, que es lo que una planilla en español espera. Cuando el
+              historial pesa, los meses viejos se pasan a un archivo aparte desde Archivo.
             </p>
           </div></div>
         </div>

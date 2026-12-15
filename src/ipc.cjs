@@ -14,7 +14,9 @@
 
 const { ipcMain, app, dialog, shell, BrowserWindow } = require('electron');
 const fsp = require('fs/promises');
+const path = require('path');
 const store = require('./store.cjs');
+const archivo = require('./archivo.cjs');
 
 /* Las colecciones que el renderer puede tocar. Es una lista blanca a
    propósito: sin ella, cualquier bug en el renderer puede crear carpetas
@@ -164,6 +166,43 @@ function register({ onAjustes } = {}) {
     const todo = { app: 'apex', exportado: new Date().toISOString(), ajustes, sustancias, dosis, ingresos, reservas, recuentos };
     await fsp.writeFile(res.filePath, JSON.stringify(todo, null, 2), 'utf8');
     return { cancelado: false, ruta: res.filePath };
+  });
+
+  /* ── Archivo: lo viejo, fuera de la app y en un archivo aparte ──────────
+     El plan lo arma el renderer (renderer/js/archivo.js); acá se escribe,
+     se verifica y recién después se borra (src/archivo.cjs). */
+  handle('archivo:pendiente', () => archivo.pendiente());
+  handle('archivo:crear', (pedido) => archivo.crear(pedido));
+  handle('archivo:listar', () => archivo.listar());
+  handle('archivo:leer', (nombre) => archivo.leer(nombre));
+
+  handle('archivo:abrir', async () => {
+    const res = await dialog.showOpenDialog(ventana(), {
+      title: 'Abrir un archivo de Apex',
+      defaultPath: archivo.DIR,
+      filters: [{ name: 'Archivo de Apex', extensions: ['apex', 'json'] }],
+      properties: ['openFile'],
+    });
+    if (res.canceled || !res.filePaths?.[0]) return { cancelado: true };
+    const ruta = res.filePaths[0];
+    return { cancelado: false, nombre: path.basename(ruta), json: JSON.parse(await fsp.readFile(ruta, 'utf8')) };
+  });
+
+  handle('archivo:copia', async (nombre) => {
+    const origen = archivo.rutaDe(nombre);
+    const res = await dialog.showSaveDialog(ventana(), {
+      title: 'Guardar una copia del archivo',
+      defaultPath: nombre,
+      filters: [{ name: 'Archivo de Apex', extensions: ['apex'] }],
+    });
+    if (res.canceled || !res.filePath) return { cancelado: true };
+    await fsp.copyFile(origen, res.filePath);
+    return { cancelado: false, ruta: res.filePath };
+  });
+
+  handle('archivo:mostrar', async (nombre) => {
+    shell.showItemInFolder(archivo.rutaDe(nombre));
+    return true;
   });
 
   handle('datos:abrir-carpeta', async () => {

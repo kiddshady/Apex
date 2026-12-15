@@ -283,7 +283,8 @@ export function vistaSustancia(id) {
   });
 }
 
-function itemPerfil(icono, rotulo, st, { formato = fmtMin, nota = '' } = {}) {
+/** Una cifra del perfil (mediana, rango y n). La usa también el Archivo. */
+export function itemPerfil(icono, rotulo, st, { formato = fmtMin, nota = '' } = {}) {
   const vacio = !st || !st.n;
   /* Cada trozo («40 min –», «1 h 16 min», «n = 35») no se parte: en una
      celda angosta el renglón corta ENTRE trozos. Antes cortaba en cualquier

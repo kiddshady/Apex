@@ -9,8 +9,9 @@
   "scripts": {
     "start": "electron .",
     "dev": "electron . --dev",
-    "test": "node test/tokens.test.mjs && node test/store.test.mjs && node test/format.test.mjs && node test/pk.test.mjs && node test/dia.test.mjs",
+    "test": "node test/tokens.test.mjs && node test/store.test.mjs && node test/format.test.mjs && node test/pk.test.mjs && node test/dia.test.mjs && node test/archivo.test.mjs",
     "humo": "electron test/humo.test.cjs",
+    "humo:archivo": "electron test/archivo.humo.cjs",
     "rendimiento": "electron test/rendimiento.cjs",
     "icon": "electron build/make-icon.cjs",
     "build": "electron-builder --win --publish never",

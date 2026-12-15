@@ -176,6 +176,13 @@ const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'vier
 export const fmtMes = (i) => MESES[((i % 12) + 12) % 12];
 export const fmtDiaSemanaNombre = (i, largo = false) => (largo ? DIAS_LARGOS : DIAS)[((i % 7) + 7) % 7];
 
+/** «septiembre de 2026», o corto: «sep 2026». */
+export function fmtMesAnio(ts, { largo = true } = {}) {
+  if (!ts && ts !== 0) return '—';
+  const d = new Date(Number(ts));
+  return largo ? `${MESES_LARGOS[d.getMonth()]} de ${d.getFullYear()}` : `${MESES[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 /** «05 sep» — para los ejes, donde el año sobra. */
 export function fmtDiaCorto(ts) {
   if (!ts) return '—';
