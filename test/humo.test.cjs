@@ -109,11 +109,16 @@ app.whenReady().then(async () => {
   ok('el rail cuenta una sustancia', (await texto('#cuenta-sustancias')) === '1');
 
   console.log('\n3. Registrar una toma por su diálogo');
+  /* La ventana de prueba toma el foco de Windows y este campo abre con todo
+     seleccionado: una tecla de quien esté usando la PC lo pisa. Se anota lo
+     que llegó de afuera, para que una falla acá diga de quién es. */
+  await js(`window.__deAfuera = []; for (const t of ['keydown', 'wheel', 'input']) document.addEventListener(t, (e) => { if (e.isTrusted) window.__deAfuera.push(t); }, true); 0`);
   await click('#btn-registrar');
   await sleep(600);
   ok('el diálogo abre', await existe('.ox-modal'));
   ok('propone la sustancia', (await texto('#f-sust .ox-select__value')) === 'Modafinilo');
-  ok('propone la dosis habitual', (await js(`document.querySelector('#f-cant').value`)) === '200');
+  const cantPropuesta = await js(`document.querySelector('#f-cant').value`);
+  ok('propone la dosis habitual', cantPropuesta === '200', `«${cantPropuesta}» · de afuera: ${await js(`window.__deAfuera.join(', ') || 'nada'`)}`);
   ok('y muestra su unidad', (await texto('#f-unidad')) === 'mg');
   ok('la fecha viene con hoy', /^\d{2}\/\d{2}\/\d{4}$/.test(await js(`document.querySelector('#f-momento-fecha').value`)));
   await escribir('#f-momento-hora', '1400');
