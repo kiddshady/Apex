@@ -160,14 +160,23 @@ export function vistaDosis(id) {
 
   /* Las notas se guardan al salir del campo, no en cada tecla. */
   const notas = document.getElementById('notas');
-  notas.addEventListener('blur', async () => {
-    const actual = tomarDosis(id);
-    if (!actual || notas.value === (actual.notas || '')) return;
-    const ok = await attempt(() => guardarDosis({ ...actual, notas: notas.value }), { errorTitle: 'No se pudieron guardar las notas' });
-    if (ok) tick(document.querySelector('#stat-guardado'));
-  });
+  let guardando = Promise.resolve();
+  const guardarNotas = () => {
+    const texto = notas.value;
+    guardando = guardando.then(async () => {
+      const actual = tomarDosis(id);
+      if (!actual || texto === (actual.notas || '')) return;
+      const ok = await attempt(() => guardarDosis({ ...actual, notas: texto }), { errorTitle: 'No se pudieron guardar las notas' });
+      if (ok) tick(document.querySelector('#stat-guardado'));
+    });
+    return guardando;
+  };
+  notas.addEventListener('blur', guardarNotas);
+  // Con un atajo de teclado la vista se va sin que el campo pierda el foco.
+  Router.onLeave(guardarNotas);
 
   document.getElementById('btn-editar').addEventListener('click', async () => {
+    await guardarNotas();   // el diálogo arranca con lo último que se escribió
     const actual = tomarDosis(id);
     if (actual && await dialogoDosis({ existente: actual })) Router.refresh();
   });

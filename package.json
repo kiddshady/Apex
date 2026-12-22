@@ -13,6 +13,7 @@
     "humo": "electron test/humo.test.cjs",
     "arranque": "electron test/arranque.cjs",
     "humo:archivo": "electron test/archivo.humo.cjs",
+    "tomas": "electron test/tomas.cjs",
     "rendimiento": "electron test/rendimiento.cjs",
     "icon": "electron build/make-icon.cjs",
     "build": "electron-builder --win --publish never",

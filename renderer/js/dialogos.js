@@ -591,6 +591,9 @@ async function formularioDosis(estado, existente) {
   const vivos = (sel) => [...zona.querySelectorAll(`:scope > :not(.ox-swap-out) ${sel}`)];
   const campos = () => vivos('input[type="number"]');
   let selCarga = null;
+  /* Al editar, la toma conserva SU unidad: si la sustancia pasó de mg a g, una
+     toma vieja de 200 mg no puede quedar como 200 g por corregirle la hora. */
+  const unidadDe = (s) => (existente && existente.sustanciaId === s?.id && existente.unidad) || s?.unidad || '';
   const pintarCantidad = (s, { entrar = false } = {}) => {
     let html;
     let cargas = [];
@@ -603,7 +606,7 @@ async function formularioDosis(estado, existente) {
         return `<div class="ap-comp">
           <span class="ap-comp__nombre ox-truncate">${esc(cs?.nombre || 'Sustancia eliminada')}</span>
           ${stepperHTML({ id: `f-comp-${i}`, valor: v ?? '', step: pasoPara(c.cantidad), extra: 'style="width:150px"' })}
-          <span class="ox-label ox-mono ap-comp__u">${esc(cs?.unidad || '')}</span>
+          <span class="ox-label ox-mono ap-comp__u">${esc(existente?.componentes?.find((x) => x.sustanciaId === c.sustanciaId)?.unidad || cs?.unidad || '')}</span>
         </div>`;
       }).join('')}</div>`;
     } else {
@@ -611,10 +614,10 @@ async function formularioDosis(estado, existente) {
       const v = cantTocada ? estado.cantidad : s?.dosisHabitual;
       /* Con dos cargas en stock (150 y 300, por ejemplo) se puede decir de
          cuál sale la toma. Con una sola, o ninguna, no hay nada que elegir. */
-      cargas = stocksActuales().filter((x) => x.sustanciaId === s?.id && x.unidad === s?.unidad);
+      cargas = stocksActuales().filter((x) => x.sustanciaId === s?.id && x.unidad === unidadDe(s));
       html = `<div class="ox-row" style="gap:10px">
         ${stepperHTML({ id: 'f-cant', valor: v ?? '', step: pasoPara(s?.dosisHabitual), extra: 'style="flex:1 1 auto"' })}
-        <span class="ox-label ox-mono" id="f-unidad" style="min-width:40px">${esc(s?.unidad || '')}</span>
+        <span class="ox-label ox-mono" id="f-unidad" style="min-width:40px">${esc(unidadDe(s))}</span>
       </div>
       ${cargas.length > 1 ? `<div class="ox-row ap-carga">
         <span class="ox-meta">Sale del stock de</span>
@@ -707,19 +710,22 @@ async function formularioDosis(estado, existente) {
     }));
   } else {
     item.cantidad = vals[0];
-    item.unidad = s.unidad;
+    item.unidad = unidadDe(s);
     delete item.componentes;
   }
   // La carga elegida a mano se guarda; «automático» no deja rastro.
   if (!esCombinacion(s) && selCarga && selCarga.valor !== 'auto') item.carga = Number(selCarga.valor);
-  else delete item.carga;
+  /* Sin selector a la vista (queda una sola carga, o ninguna) nadie eligió nada:
+     corregir la hora de una toma no puede cambiarle de dónde salió. */
+  else if (selCarga || existente?.sustanciaId !== s.id) delete item.carga;
   const saved = await attempt(() => guardarDosis(item), { errorTitle: 'No se pudo guardar la toma' });
   if (!saved) return null;
   /* Una suelta no queda como «la última»: el registro abriría la próxima vez
      con el ibuprofeno de una tarde en vez de la medicación de todos los días.
      Lo que sí aprende es la cantidad y la vía, para proponerlas al repetirla. */
   if (esSuelta(s)) {
-    if (s.dosisHabitual !== item.cantidad || (s.via || null) !== item.via) {
+    // Una toma en la unidad de antes no enseña la cantidad de ahora.
+    if (item.unidad === s.unidad && (s.dosisHabitual !== item.cantidad || (s.via || null) !== item.via)) {
       attempt(() => guardarSustancia({ ...s, dosisHabitual: item.cantidad, via: item.via }), { errorTitle: 'No se pudo recordar la cantidad' });
     }
   } else {
@@ -1096,8 +1102,11 @@ export async function dialogoHito(d, existente = null) {
     intensidad: sw.classList.contains('is-on') ? Number(slider.value) : null,
     notas: body.querySelector('#f-notas').value.trim(),
   };
-  const hitos = ordenarHitos([...(d.hitos || []).filter((h) => h.id !== hito.id), hito]);
-  const saved = await attempt(() => guardarDosis({ ...d, hitos }), { errorTitle: 'No se pudo guardar el hito' });
+  /* La toma como está AHORA, no como estaba al abrir: las notas se guardan solas
+     al salir del campo, y con la copia vieja el hito las pisaba. */
+  const actual = tomarDosis(d.id) || d;
+  const hitos = ordenarHitos([...(actual.hitos || []).filter((h) => h.id !== hito.id), hito]);
+  const saved = await attempt(() => guardarDosis({ ...actual, hitos }), { errorTitle: 'No se pudo guardar el hito' });
   if (saved) {
     Toast.show({
       title: existente ? 'Hito actualizado' : `${faseInfo(hito.fase).label} anotado`,
@@ -1118,7 +1127,8 @@ export async function borrarHito(d, hitoId) {
     danger: true,
   });
   if (!ok) return null;
-  const saved = await attempt(() => guardarDosis({ ...d, hitos: (d.hitos || []).filter((x) => x.id !== hitoId) }));
+  const actual = tomarDosis(d.id) || d;   // con las notas que se hayan guardado mientras tanto
+  const saved = await attempt(() => guardarDosis({ ...actual, hitos: (actual.hitos || []).filter((x) => x.id !== hitoId) }));
   if (saved) Toast.show({ title: 'Hito eliminado', icon: 'trash' });
   return saved;
 }
@@ -1751,6 +1761,8 @@ export async function repetirDosis(id) {
   const saved = await attempt(() => guardarDosis({
     sustanciaId: d.sustanciaId, cantidad: d.cantidad, unidad: d.unidad, via: d.via || null, at: Date.now(), notas: '', hitos: [],
     ...(d.componentes ? { componentes: d.componentes.map((c) => ({ ...c })) } : {}),
+    // De qué carga salió: sin esto, la repetida descontaba del stock equivocado.
+    ...(d.carga != null ? { carga: d.carga } : {}),
   }), { errorTitle: 'No se pudo repetir la toma' });
   if (saved) {
     Toast.show({ title: 'Toma registrada ahora', text: etiquetaDosis(saved), icon: 'check' });
