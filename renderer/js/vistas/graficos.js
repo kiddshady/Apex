@@ -98,7 +98,7 @@ export function vistaGraficos() {
       <div class="ox-card ap-cardchart">
         <div class="ox-card__head">
           <span class="ox-subtitle">Mapa de calor</span>
-          <span class="ox-meta">${esc(a.mapaModo === 'semana' ? 'cuándo caen las tomas, por día de la semana y hora' : `${metrica === 'tomas' ? 'tomas' : 'dosis'} por día, más oscuro es más`)}</span>
+          <span class="ox-meta">${esc(a.mapaModo === 'semana' ? 'cuándo caen las tomas, por día de la semana y hora' : `${metrica === 'tomas' ? 'tomas' : 'dosis'} por día, más claro es más`)}</span>
           <span class="ox-spacer"></span>
           ${segmentedHTML('f-mapa', MAPAS, a.mapaModo === 'semana' ? 'semana' : 'calendario')}
         </div>
