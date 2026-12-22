@@ -196,6 +196,11 @@ function createWindow(state) {
   /* La X, Alt+F4 y `win:close` terminan todos acá. Esconder en vez de cerrar
      deja la ventana viva: al volver ya está cargada, con su estado y su scroll
      donde estaban, y no hay que pagar el arranque de nuevo. */
+  // Apagar o cerrar la sesión de Windows: sin poder decir que no. Lo avisa la
+  // VENTANA; escuchado en `app` no llegaba nunca, y la X escondía igual.
+  win.on('query-session-end', () => { saliendo = true; });
+  win.on('session-end', () => { saliendo = true; });
+
   win.on('close', (e) => {
     if (saliendo || !cerrarAlTray) return;
     e.preventDefault();
@@ -258,8 +263,6 @@ if (!app.requestSingleInstanceLock()) {
    `quitAndInstall` del actualizador dispara `before-quit`, y sin esta línea
    la ventana lo bloquearía escondiéndose. */
 app.on('before-quit', () => { saliendo = true; });
-// Apagar o cerrar sesión de Windows: lo mismo, pero sin poder decir que no.
-app.on('session-end', () => { saliendo = true; });
 app.on('will-quit', () => bandeja.destruir());
 
 app.on('window-all-closed', () => {
